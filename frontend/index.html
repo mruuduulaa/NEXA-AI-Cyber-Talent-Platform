@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>【entity-NEXA¦canonical_name=NEXA】 - Neural Threat & Talent Exchange</title>
+<style>
+body { background: #0E1620; color: white; font-family: Arial; padding: 20px; }
+h1 { color: #1FB0BC; }
+h2 { color: #5784C8; }
+.box { background: #1A2A3A; padding: 20px; border-radius: 12px; margin-bottom: 20px; }
+input { padding: 10px; width: 70%; border-radius: 8px; border: none; }
+button { padding: 10px 20px; background: #1FB0BC; color: white; border: none; border-radius: 8px; cursor: pointer; }
+table { width: 100%; margin-top: 10px; border-collapse: collapse; }
+td, th { border: 1px solid #333; padding: 8px; text-align: left; }
+.high { color: #ff4d4d; }
+.low { color: #4dff88; }
+</style>
+</head>
+<body>
+<h1>NEXA - Neural Threat & Talent Exchange</h1>
+<p>AI-powered Cyber Defense + Talent Matching Platform</p>
+
+<div class="box">
+<h2>1. Cyber Shield Scanner</h2>
+<input id="urlInput" placeholder="Enter URL - Lab only, e.g. http://192.168.1.10" />
+<button onclick="runScan()">Scan Now</button>
+<table id="scanResult"></table>
+<p id="scanNote"></p>
+</div>
+
+<div class="box">
+<h2>2. Skill Graph Engine</h2>
+<input id="leetInput" placeholder="Enter LeetCode ID, e.g. cosmia" />
+<button onclick="showSkills()">Check My Skills</button>
+<div id="skillResult"></div>
+</div>
+
+<div class="box">
+<h2>3. Talent Match - Startup Zone</h2>
+<p>Startup Requirement: Python + SQL</p>
+<button onclick="matchStartup()">Match Me</button>
+<p id="matchResult"></p>
+</div>
+
+<script>
+function runScan() {
+  let url = document.getElementById("urlInput").value;
+  if (!url) { alert("Please enter URL"); return; }
+  // Demo mode - Real backend se connect karne ke liye fetch() use hoga
+  document.getElementById("scanResult").innerHTML =
+    "<tr><th>Vulnerability</th><th>Status</th><th>Risk</th></tr>" +
+    "<tr><td>SQL Injection</td><td class='high'>FOUND</td><td>High</td></tr>" +
+    "<tr><td>XSS</td><td class='low'>SAFE</td><td>Low</td></tr>";
+  document.getElementById("scanNote").innerHTML = "Fix: Use Prepared Statements / Input Validation. Tested in isolated lab.";
+}
+
+function showSkills() {
+  document.getElementById("skillResult").innerHTML =
+    "<p><b>Top Skills (Heap):</b> SQL - 90, Python - 85, DSA - 80</p>" +
+    "<p><b>Related to Python (BFS):</b> Django, Flask, Pandas</p>" +
+    "<p><b>Graph:</b> Python -> Django -> SQL -> PostgreSQL</p>";
+}
+
+function matchStartup() {
+  document.getElementById("matchResult").innerHTML = "<b>Match Score: 175 / 200 - Best Fit! Startups can contact you.</b>";
+}
+</script>
+</body>
+</html>
