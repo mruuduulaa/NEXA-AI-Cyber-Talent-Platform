@@ -54,10 +54,16 @@ function runScan() {
 }
 
 function showSkills() {
+  let myId = document.getElementById("leetInput").value;
+  if (!myId) { alert("Please enter ID"); return; }
+  let base = myId.length * 3;
+  let sqlScore = 70 + (base % 25);
+  let pyScore = 65 + (base % 20);
+  let dsaScore = 60 + (base % 20);
   document.getElementById("skillResult").innerHTML =
-    "<p><b>Top Skills (Heap):</b> SQL - 90, Python - 85, DSA - 80</p>" +
-    "<p><b>Related to Python (BFS):</b> Django, Flask, Pandas</p>" +
-    "<p><b>Graph:</b> Python -> Django -> SQL -> PostgreSQL</p>";
+    "<p><b>ID:</b> " + myId + "</p>" +
+    "<p><b>Top Skills (Heap):</b> SQL - " + sqlScore + ", Python - " + pyScore + ", DSA - " + dsaScore + "</p>" +
+    "<p><b>Related to Python (BFS):</b> Django, Flask, Pandas</p>";
 }
 
 function matchStartup() {
