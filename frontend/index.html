@@ -42,32 +42,48 @@ td, th { border: 1px solid #333; padding: 8px; text-align: left; }
 </div>
 
 <script>
-function runScan() {
+async function runScan() {
   let url = document.getElementById("urlInput").value;
   if (!url) { alert("Please enter URL"); return; }
-  // Demo mode - Real backend se connect karne ke liye fetch() use hoga
-  document.getElementById("scanResult").innerHTML =
-    "<tr><th>Vulnerability</th><th>Status</th><th>Risk</th></tr>" +
-    "<tr><td>SQL Injection</td><td class='high'>FOUND</td><td>High</td></tr>" +
-    "<tr><td>XSS</td><td class='low'>SAFE</td><td>Low</td></tr>";
-  document.getElementById("scanNote").innerHTML = "Fix: Use Prepared Statements / Input Validation. Tested in isolated lab.";
-}
 
-function showSkills() {
+  let res = await fetch("http://127.0.0.1:8000/scan", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url: url })
+  });
+  let data = await res.json();
+
+  let rows = "<tr><th>Vulnerability</th><th>Status</th><th>Risk</th></tr>";
+  data.results.forEach(r => {
+    let cls = r.status === "FOUND" ? "high" : "low";
+    rows += "<tr><td>" + r.vulnerability + "</td><td class='" + cls + "'>" + r.status + "</td><td>" + data.risk_score + "</td></tr>";
+  });
+
+  document.getElementById("scanResult").innerHTML = rows;
+  document.getElementById("scanNote").innerHTML = "Risk Score: " + data.risk_score + " - Tested via live FastAPI. Fix: Use Prepared Statements / Input Validation.";
+}
+async function showSkills() {
   let myId = document.getElementById("leetInput").value;
   if (!myId) { alert("Please enter ID"); return; }
-  let base = myId.length * 3;
-  let sqlScore = 70 + (base % 25);
-  let pyScore = 65 + (base % 20);
-  let dsaScore = 60 + (base % 20);
-  document.getElementById("skillResult").innerHTML =
-    "<p><b>ID:</b> " + myId + "</p>" +
-    "<p><b>Top Skills (Heap):</b> SQL - " + sqlScore + ", Python - " + pyScore + ", DSA - " + dsaScore + "</p>" +
-    "<p><b>Related to Python (BFS):</b> Django, Flask, Pandas</p>";
+
+  let res = await fetch(`http://127.0.0.1:8000/skills/${myId}`);
+  let data = await res.json();
+
+  document.getElementById("skillResult").innerHTML = 
+    "<h3>Top Skills for " + data.leetcode_id + "</h3>" +
+    "<p>Graph Score: " + data.graph_score + "</p>" +
+    "<p>" + data.top_skills.join(" | ") + "</p>";
 }
 
-function matchStartup() {
-  document.getElementById("matchResult").innerHTML = "<b>Match Score: 175 / 200 - Best Fit! Startups can contact you.</b>";
+async function matchStartup() {
+  let res = await fetch("http://127.0.0.1:8000/match", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ required_skills: ["python", "sql"] })
+  });
+  let data = await res.json();
+
+  document.getElementById("matchResult").innerHTML = "<b>Match Score: " + data.match_score + " / 200 - " + (data.message || "Best Fit! Startups can contact you.") + "</b>";
 }
 </script>
 </body>
