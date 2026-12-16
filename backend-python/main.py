@@ -1,5 +1,5 @@
-# NEXA - FastAPI Backend
-# Scanner ko API banaya hai + SQLite DB Live
+# 【entity-NEXA¦canonical_name=NEXA】 - FastAPI Backend
+# Scanner API + SQLite DB + LeetCode Real + JWT Login
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -8,13 +8,17 @@ import heapq
 from collections import deque
 import sqlite3
 import requests
+import jwt
+import datetime
 
-# scanner.py se scan wala function la rahe hain
+SECRET = "【entity-nexa¦canonical_name=NEXA】-secret-key"
+
+# Import scan function from scanner.py
 from scanner import scan_url
 
-app = FastAPI(title="NEXA API")
+app = FastAPI(title="【entity-NEXA¦canonical_name=NEXA】 API")
 
-# CORS - Frontend (5500) ko Backend (8000) se baat karne dena
+# CORS - Allow frontend to talk to backend
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -22,8 +26,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# ---- SQLite DB Live ----
-conn = sqlite3.connect("nexa.db", check_same_thread=False)
+# ---- SQLite DB ----
+conn = sqlite3.connect("【entity-nexa¦canonical_name=NEXA】.db", check_same_thread=False)
 conn.execute("CREATE TABLE IF NOT EXISTS scans (url TEXT, risk_score INTEGER)")
 conn.commit()
 
@@ -34,7 +38,11 @@ class ScanRequest(BaseModel):
 class MatchRequest(BaseModel):
     required_skills: list[str]
 
-# ---- Skills - Abhi demo hai, LeetCode Real se aayega ----
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+# ---- Fallback Skills - Used only if LeetCode API fails ----
 user_skills = {
     "python": 85,
     "sql": 90,
@@ -57,14 +65,11 @@ def home():
 
 @app.post("/scan")
 def do_scan(data: ScanRequest):
-    # Scanner ko chalao - Real Scan
     results = scan_url(data.url)
-    # Risk Score banao
     high_count = sum(1 for r in results if r["status"] == "FOUND")
     risk_score = high_count * 50
     if risk_score > 100:
         risk_score = 100
-    # DB me save karo
     conn.execute("INSERT INTO scans VALUES (?, ?)", (data.url, risk_score))
     conn.commit()
     return {
@@ -80,7 +85,6 @@ def get_history():
 
 @app.get("/skills/{leetcode_id}")
 def get_skills(leetcode_id: str):
-    # LeetCode ki asli GraphQL API 
     real_data = None
     try:
         query = {
@@ -102,7 +106,6 @@ def get_skills(leetcode_id: str):
         if r.status_code == 200:
             j = r.json()
             stats = j["data"]["matchedUser"]["submitStatsGlobal"]["acSubmissionNum"]
-            # stats = [{All, 1}, {Easy, 1}, {Medium, 0}, {Hard, 0}]
             d = {x["difficulty"]: x["count"] for x in stats}
             real_data = {
                 "totalSolved": d.get("All", 0),
@@ -119,11 +122,9 @@ def get_skills(leetcode_id: str):
         easy = real_data.get("easySolved", 0)
         medium = real_data.get("mediumSolved", 0)
         hard = real_data.get("hardSolved", 0)
-
         dsa_score = (easy * 1) + (medium * 3) + (hard * 5) + 50
         if dsa_score > 100:
             dsa_score = 100
-
         skills_to_use = {
             "python": 85,
             "sql": 90,
@@ -171,3 +172,23 @@ def match_startup(data: MatchRequest):
         "max_score": 200,
         "verdict": "Best Fit!" if score >= 150 else "Good Fit"
     }
+
+# ---- JWT Login ----
+@app.post("/login")
+def login(data: LoginRequest):
+    if data.username == "cosmia" and data.password == "nexa123":
+        token = jwt.encode(
+            {"user": data.username, "exp": datetime.datetime.utcnow() + datetime.timedelta(hours=1)},
+            SECRET,
+            algorithm="HS256"
+        )
+        return {"message": "Login Success", "token": token}
+    return {"message": "Login Failed - Wrong username/password"}
+
+@app.get("/protected")
+def protected(token: str):
+    try:
+        decoded = jwt.decode(token, SECRET, algorithms=["HS256"])
+        return {"message": "Token is valid", "user": decoded["user"]}
+    except:
+        return {"message": "Token is invalid or expired"}
