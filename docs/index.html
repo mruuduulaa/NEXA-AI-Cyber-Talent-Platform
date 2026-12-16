@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>【entity-NEXA¦canonical_name=NEXA】 - Neural Threat & Talent Exchange</title>
+<style>
+body { background: #0E1620; color: white; font-family: Arial; padding: 20px; }
+h1 { color: #1FB0BC; }
+h2 { color: #5784C8; }
+.box { background: #1A2A3A; padding: 20px; border-radius: 12px; margin-bottom: 20px; }
+input { padding: 10px; width: 70%; border-radius: 8px; border: none; }
+button { padding: 10px 20px; background: #1FB0BC; color: white; border: none; border-radius: 8px; cursor: pointer; }
+table { width: 100%; margin-top: 10px; border-collapse: collapse; }
+td, th { border: 1px solid #333; padding: 8px; text-align: left; }
+.high { color: #ff4d4d; }
+.low { color: #4dff88; }
+</style>
+</head>
+<body>
+<h1>NEXA - Neural Threat & Talent Exchange</h1>
+<p>AI-powered Cyber Defense + Talent Matching Platform</p>
+
+<div class="box">
+<h2>1. Cyber Shield Scanner</h2>
+<input id="urlInput" placeholder="Enter URL - Lab only, e.g. http://192.168.1.10" />
+<button onclick="runScan()">Scan Now</button>
+<table id="scanResult"></table>
+<p id="scanNote"></p>
+</div>
+
+<div class="box">
+<h2>2. Skill Graph Engine</h2>
+<input id="leetInput" placeholder="Enter LeetCode ID, e.g. cosmia" />
+<button onclick="showSkills()">Check My Skills</button>
+<div id="skillResult"></div>
+</div>
+
+<div class="box">
+<h2>3. Talent Match - Startup Zone</h2>
+<p>Startup Requirement: Python + SQL</p>
+<button onclick="matchStartup()">Match Me</button>
+<p id="matchResult"></p>
+</div>
+
+<script>
+async function runScan() {
+  let url = document.getElementById("urlInput").value;
+  if (!url) { alert("Please enter URL"); return; }
+  let res = await fetch("http://127.0.0.1:8000/scan", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url: url })
+  });
+  let data = await res.json();
+  let rows = "<tr><th>Vulnerability</th><th>Status</th><th>Risk</th></tr>";
+  data.results.forEach(r => {
+    let cls = r.status === "FOUND" ? "high" : "low";
+    rows += "<tr><td>" + r.vulnerability + "</td><td class='" + cls + "'>" + r.status + "</td><td>" + data.risk_score + "</td></tr>";
+  });
+  document.getElementById("scanResult").innerHTML = rows;
+  document.getElementById("scanNote").innerHTML = "Risk Score: " + data.risk_score + " - Tested via live FastAPI. Fix: Use Prepared Statements / Input Validation.";
+}
+
+async function showSkills() {
+  let myId = document.getElementById("leetInput").value;
+  if (!myId) { alert("Please enter ID"); return; }
+  let res = await fetch(`http://127.0.0.1:8000/skills/${myId}`);
+  let data = await res.json();
+  let total = data.top_skills.reduce((sum, s) => sum + s.score, 0);
+  document.getElementById("skillResult").innerHTML =
+    "<h3>Top Skills for " + data.leetcode_id + "</h3>" +
+    "<p>Graph Score: " + total + "</p>" +
+    "<p>" + data.top_skills.map(s => s.skill + " (" + s.score + ")").join(" | ") + "</p>" +
+    "<p>Related to Python: " + data.related_to_python.join(", ") + "</p>";
+}
+
+async function matchStartup() {
+  let res = await fetch("http://127.0.0.1:8000/match", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ required_skills: ["python", "sql"] })
+  });
+  let data = await res.json();
+  document.getElementById("matchResult").innerHTML = "<b>Match Score: " + data.match_score + " / " + data.max_score + " - " + data.verdict + "</b>";
+}
+</script>
+</body>
+</html>
