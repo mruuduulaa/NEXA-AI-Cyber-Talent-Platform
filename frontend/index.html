@@ -1,87 +1,120 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-<title>【entity-NEXA¦canonical_name=NEXA】 - Neural Threat & Talent Exchange</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEXA - Neural Threat & Talent Exchange</title>
 <style>
-body { background: #0E1620; color: white; font-family: Arial; padding: 20px; }
-h1 { color: #1FB0BC; }
-h2 { color: #5784C8; }
-.box { background: #1A2A3A; padding: 20px; border-radius: 12px; margin-bottom: 20px; }
-input { padding: 10px; width: 70%; border-radius: 8px; border: none; }
-button { padding: 10px 20px; background: #1FB0BC; color: white; border: none; border-radius: 8px; cursor: pointer; }
-table { width: 100%; margin-top: 10px; border-collapse: collapse; }
-td, th { border: 1px solid #333; padding: 8px; text-align: left; }
-.high { color: #ff4d4d; }
-.low { color: #4dff88; }
+  body { font-family: Arial, sans-serif; background: #0b1220; color: #ffffff; margin: 0; padding: 20px; }
+  h1 { text-align: center; }
+  .box { background: #16213a; border-radius: 12px; padding: 20px; margin: 20px auto; max-width: 600px; }
+  input { width: 100%; padding: 12px; margin: 8px 0; border-radius: 8px; border: none; box-sizing: border-box; }
+  button { width: 100%; padding: 12px; background: #2563eb; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 16px; }
+  .result { margin-top: 15px; line-height: 1.6; word-wrap: break-word; }
 </style>
 </head>
 <body>
-<h1>NEXA - Neural Threat & Talent Exchange</h1>
-<p>AI-powered Cyber Defense + Talent Matching Platform</p>
+
+<h1>NEXA</h1>
+<p style="text-align:center;">Neural Threat & Talent Exchange</p>
 
 <div class="box">
-<h2>1. Cyber Shield Scanner</h2>
-<input id="urlInput" placeholder="Enter URL - Lab only, e.g. http://192.168.1.10" />
-<button onclick="runScan()">Scan Now</button>
-<table id="scanResult"></table>
-<p id="scanNote"></p>
+  <h2>1. Cyber Shield Scanner</h2>
+  <input id="scanUrl" placeholder="Enter website URL, example http://example.com">
+  <button onclick="scan()">Scan Website</button>
+  <div class="result" id="scanResult"></div>
 </div>
 
 <div class="box">
-<h2>2. Skill Graph Engine</h2>
-<input id="leetInput" placeholder="Enter LeetCode ID, e.g. cosmia" />
-<button onclick="showSkills()">Check My Skills</button>
-<div id="skillResult"></div>
+  <h2>2. Skill Graph Engine</h2>
+  <input id="leetcodeId" placeholder="Enter LeetCode ID, example c0sm1a">
+  <button onclick="checkSkills()">Check My Skills</button>
+  <div class="result" id="skillResult"></div>
 </div>
 
 <div class="box">
-<h2>3. Talent Match - Startup Zone</h2>
-<p>Startup Requirement: Python + SQL</p>
-<button onclick="matchStartup()">Match Me</button>
-<p id="matchResult"></p>
+  <h2>3. Talent Match</h2>
+  <input id="requiredSkills" placeholder="Enter required skills, example Array, Hash Table">
+  <button onclick="matchMe()">Match Me</button>
+  <div class="result" id="matchResult"></div>
 </div>
 
 <script>
-async function runScan() {
-  let url = document.getElementById("urlInput").value;
-  if (!url) { alert("Please enter URL"); return; }
-  let res = await fetch("https://nexa-backend-y43g.onrender.com/scan", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ url: url })
-  });
-  let data = await res.json();
-  let rows = "<tr><th>Vulnerability</th><th>Status</th><th>Risk</th></tr>";
-  data.results.forEach(r => {
-    let cls = r.status === "FOUND" ? "high" : "low";
-    rows += "<tr><td>" + r.vulnerability + "</td><td class='" + cls + "'>" + r.status + "</td><td>" + data.risk_score + "</td></tr>";
-  });
-  document.getElementById("scanResult").innerHTML = rows;
-  document.getElementById("scanNote").innerHTML = "Risk Score: " + data.risk_score + " - Tested via live FastAPI. Fix: Use Prepared Statements / Input Validation.";
+const API = "https://nexa-backend-y43g.onrender.com";
+
+async function scan() {
+  const url = document.getElementById("scanUrl").value;
+  const box = document.getElementById("scanResult");
+  box.innerHTML = "Scanning... please wait";
+  try {
+    let res = await fetch(API + "/scan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: url })
+    });
+    let data = await res.json();
+    let html = "";
+    data.results.forEach(function(item) {
+      html += item.vulnerability + ": <b>" + item.status + "</b><br>";
+    });
+    html += "Risk Score: <b>" + data.risk_score + "</b>";
+    box.innerHTML = html;
+  } catch (e) {
+    box.innerHTML = "Backend is waking up. Please wait 30 seconds and try again.";
+  }
 }
 
-async function showSkills() {
-  let myId = document.getElementById("leetInput").value;
-  if (!myId) { alert("Please enter ID"); return; }
-  let res = await fetch(`https://nexa-backend-y43g.onrender.com/skills/${myId}`);
-  let data = await res.json();
-  let total = data.top_skills.reduce((sum, s) => sum + s.score, 0);
-  document.getElementById("skillResult").innerHTML =
-    "<h3>Top Skills for " + data.leetcode_id + "</h3>" +
-    "<p>Graph Score: " + total + "</p>" +
-    "<p>" + data.top_skills.map(s => s.skill + " (" + s.score + ")").join(" | ") + "</p>" +
-    "<p>Related to Python: " + data.related_to_python.join(", ") + "</p>";
+async function checkSkills() {
+  const username = document.getElementById("leetcodeId").value;
+  const box = document.getElementById("skillResult");
+  box.innerHTML = "Fetching real LeetCode data...";
+  try {
+    let res = await fetch(API + "/skills", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: username })
+    });
+    let data = await res.json();
+    if (!data.is_real_leetcode) {
+      box.innerHTML = "LeetCode user not found";
+      return;
+    }
+    let html = "Solved: <b>" + data.leetcode_solved + "</b> ";
+    html += "(Easy " + data.easy + ", Medium " + data.medium + ", Hard " + data.hard + ")<br>";
+    html += "DSA Score: <b>" + data.dsa_score + "</b><br>";
+    html += "Real Skills from LeetCode:<br>";
+    data.top_skills.forEach(function(item) {
+      html += item.skill + ": <b>" + item.score + "</b><br>";
+    });
+    box.innerHTML = html;
+  } catch (e) {
+    box.innerHTML = "Backend is waking up. Please wait 30 seconds and try again.";
+  }
 }
 
-async function matchStartup() {
-  let res = await fetch("https://nexa-backend-y43g.onrender.com/match", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ required_skills: ["python", "sql"] })
-  });
-  let data = await res.json();
-  document.getElementById("matchResult").innerHTML = "<b>Match Score: " + data.match_score + " / " + data.max_score + " - " + data.verdict + "</b>";
+async function matchMe() {
+  const username = document.getElementById("leetcodeId").value;
+  const skillsText = document.getElementById("requiredSkills").value;
+  const required = skillsText.split(",").map(function(s) { return s.trim(); }).filter(Boolean);
+  const box = document.getElementById("matchResult");
+  box.innerHTML = "Matching...";
+  try {
+    let res = await fetch(API + "/match", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: username, required_skills: required })
+    });
+    let data = await res.json();
+    let html = "Match Score: <b>" + data.match_score + "%</b><br>";
+    html += "Verdict: <b>" + data.verdict + "</b><br>";
+    html += "Matched Skills: " + data.matched_skills.join(", ") + "<br>";
+    html += "Missing Skills: " + data.missing_skills.join(", ");
+    box.innerHTML = html;
+  } catch (e) {
+    box.innerHTML = "Backend is waking up. Please wait 30 seconds and try again.";
+  }
 }
 </script>
+
 </body>
 </html>
