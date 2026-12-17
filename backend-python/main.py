@@ -1,24 +1,15 @@
-# 【entity-NEXA¦canonical_name=NEXA】 - FastAPI Backend
-# Scanner API + SQLite DB + LeetCode Real + JWT Login
-
-from fastapi import FastAPI
+from fastapi import FastAPI, Header
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-import heapq
-from collections import deque
-import sqlite3
+from scanner import scan_website
 import requests
+import heapq
+import sqlite3
 import jwt
 import datetime
 
-SECRET = "【entity-nexa¦canonical_name=NEXA】-secret-key"
+app = FastAPI()
 
-# Import scan function from scanner.py
-from scanner import scan_url
-
-app = FastAPI(title="【entity-NEXA¦canonical_name=NEXA】 API")
-
-# CORS - Allow frontend to talk to backend
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -26,169 +17,186 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# ---- SQLite DB ----
+SECRET_KEY = "【entity-nexa¦canonical_name=NEXA】-secret-key"
+
 conn = sqlite3.connect("【entity-nexa¦canonical_name=NEXA】.db", check_same_thread=False)
-conn.execute("CREATE TABLE IF NOT EXISTS scans (url TEXT, risk_score INTEGER)")
+conn.execute(
+    "CREATE TABLE IF NOT EXISTS scans "
+    "(id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT, risk_score INTEGER)"
+)
 conn.commit()
 
-# ---- Models ----
 class ScanRequest(BaseModel):
     url: str
 
+class SkillRequest(BaseModel):
+    username: str
+
 class MatchRequest(BaseModel):
+    username: str
     required_skills: list[str]
 
 class LoginRequest(BaseModel):
     username: str
     password: str
 
-# ---- Fallback Skills - Used only if LeetCode API fails ----
-user_skills = {
-    "python": 85,
-    "sql": 90,
-    "java": 70,
-    "dsa": 80,
-    "html": 75
-}
-
-skill_graph = {
-    "python": ["django", "flask", "pandas"],
-    "sql": ["postgresql", "mysql"],
-    "java": ["spring", "hibernate"],
-    "dsa": ["graph", "heap", "hashmap"],
-}
-
-# ---- APIs ----
-@app.get("/")
-def home():
-    return {"message": "NEXA is running"}
-
-@app.post("/scan")
-def do_scan(data: ScanRequest):
-    results = scan_url(data.url)
-    high_count = sum(1 for r in results if r["status"] == "FOUND")
-    risk_score = high_count * 50
-    if risk_score > 100:
-        risk_score = 100
-    conn.execute("INSERT INTO scans VALUES (?, ?)", (data.url, risk_score))
-    conn.commit()
-    return {
-        "url": data.url,
-        "risk_score": risk_score,
-        "results": results
+def fetch_leetcode(username):
+    query = """
+    query getUserProfile($username: String!) {
+      matchedUser(username: $username) {
+        submitStatsGlobal {
+          acSubmissionNum {
+            difficulty
+            count
+          }
+        }
+        tagProblemCounts {
+          advanced { tagName problemsSolved }
+          intermediate { tagName problemsSolved }
+          fundamental { tagName problemsSolved }
+        }
+      }
     }
+    """
+    response = requests.post(
+        "https://leetcode.com/graphql",
+        json={"query": query, "variables": {"username": username}},
+        headers={"Content-Type": "application/json"},
+        timeout=10,
+    )
+    data = response.json()
+    return data["data"]["matchedUser"]
 
-@app.get("/history")
-def get_history():
-    rows = conn.execute("SELECT url, risk_score FROM scans").fetchall()
-    return {"history": [{"url": r[0], "risk_score": r[1]} for r in rows]}
+def real_skills(username):
+    user = fetch_leetcode(username)
+    if not user:
+        return None
 
-@app.get("/skills/{leetcode_id}")
-def get_skills(leetcode_id: str):
-    real_data = None
-    try:
-        query = {
-            "query": """
-            query getUserProfile($username: String!) {
-                matchedUser(username: $username) {
-                    submitStatsGlobal {
-                        acSubmissionNum {
-                            difficulty
-                            count
-                        }
-                    }
-                }
-            }
-            """,
-            "variables": {"username": leetcode_id}
-        }
-        r = requests.post("https://leetcode.com/graphql", json=query, timeout=10)
-        if r.status_code == 200:
-            j = r.json()
-            stats = j["data"]["matchedUser"]["submitStatsGlobal"]["acSubmissionNum"]
-            d = {x["difficulty"]: x["count"] for x in stats}
-            real_data = {
-                "totalSolved": d.get("All", 0),
-                "easySolved": d.get("Easy", 0),
-                "mediumSolved": d.get("Medium", 0),
-                "hardSolved": d.get("Hard", 0),
-            }
-    except Exception as e:
-        print("LeetCode API error:", e)
-        real_data = None
+    counts = {}
+    for item in user["submitStatsGlobal"]["acSubmissionNum"]:
+        counts[item["difficulty"]] = item["count"]
 
-    if real_data and "totalSolved" in real_data:
-        solved = real_data["totalSolved"]
-        easy = real_data.get("easySolved", 0)
-        medium = real_data.get("mediumSolved", 0)
-        hard = real_data.get("hardSolved", 0)
-        dsa_score = (easy * 1) + (medium * 3) + (hard * 5) + 50
-        if dsa_score > 100:
-            dsa_score = 100
-        skills_to_use = {
-            "python": 85,
-            "sql": 90,
-            "java": 70,
-            "dsa": dsa_score,
-            "html": 75
-        }
-    else:
-        solved = 0
-        easy = medium = hard = 0
-        skills_to_use = user_skills
+    easy = counts.get("Easy", 0)
+    medium = counts.get("Medium", 0)
+    hard = counts.get("Hard", 0)
+    total = counts.get("All", 0)
+    dsa_score = 50 + easy * 1 + medium * 3 + hard * 5
 
-    top = heapq.nlargest(3, skills_to_use.items(), key=lambda x: x[1])
-    visited = set()
-    q = deque(["python"])
-    related = []
-    while q:
-        cur = q.popleft()
-        if cur not in visited:
-            visited.add(cur)
-            related.append(cur)
-            for n in skill_graph.get(cur, []):
-                if n not in visited:
-                    q.append(n)
+    skills = {}
+    tags = user["tagProblemCounts"]
+    for level in ["fundamental", "intermediate", "advanced"]:
+        for tag in tags[level]:
+            if tag["problemsSolved"] > 0:
+                score = min(95, 40 + tag["problemsSolved"] * 10)
+                skills[tag["tagName"]] = score
+
     return {
-        "leetcode_id": leetcode_id,
-        "leetcode_solved": solved,
+        "username": username,
+        "leetcode_solved": total,
         "easy": easy,
         "medium": medium,
         "hard": hard,
-        "is_real_leetcode": True if real_data else False,
-        "top_skills": [{"skill": k, "score": v} for k, v in top],
-        "related_to_python": related
+        "dsa_score": dsa_score,
+        "skills": skills,
+        "is_real_leetcode": True,
     }
+
+@app.get("/")
+def home():
+    return {"message": "【entity-NEXA¦canonical_name=NEXA】 is running"}
+
+@app.post("/scan")
+def scan(request: ScanRequest):
+    result = scan_website(request.url)
+    found = sum(1 for item in result if item["status"] == "FOUND")
+    risk_score = found * 50
+    conn.execute(
+        "INSERT INTO scans (url, risk_score) VALUES (?, ?)",
+        (request.url, risk_score),
+    )
+    conn.commit()
+    return {"url": request.url, "results": result, "risk_score": risk_score}
+
+@app.get("/history")
+def history():
+    rows = conn.execute(
+        "SELECT id, url, risk_score FROM scans ORDER BY id DESC"
+    ).fetchall()
+    return [
+        {"id": row[0], "url": row[1], "risk_score": row[2]} for row in rows
+    ]
+
+@app.post("/skills")
+def skills(request: SkillRequest):
+    data = real_skills(request.username)
+    if not data:
+        return {"is_real_leetcode": False, "message": "User not found"}
+
+    top_skills = heapq.nlargest(
+        3, data["skills"].items(), key=lambda item: item[1]
+    )
+    data["top_skills"] = [
+        {"skill": name, "score": score} for name, score in top_skills
+    ]
+    return data
 
 @app.post("/match")
-def match_startup(data: MatchRequest):
-    score = 0
-    for s in data.required_skills:
-        if s in user_skills:
-            score += user_skills[s]
+def match(request: MatchRequest):
+    data = real_skills(request.username)
+    if not data:
+        return {"is_real_leetcode": False, "message": "User not found"}
+
+    user_skills = {name.lower() for name in data["skills"]}
+    matched = []
+    missing = []
+    for skill in request.required_skills:
+        if skill.strip().lower() in user_skills:
+            matched.append(skill)
+        else:
+            missing.append(skill)
+
+    total_required = len(request.required_skills)
+    match_score = 0
+    if total_required > 0:
+        match_score = round(len(matched) / total_required * 100)
+
+    if match_score >= 70:
+        verdict = "Best Fit"
+    elif match_score >= 40:
+        verdict = "Good Fit"
+    else:
+        verdict = "Not a Fit Yet"
+
     return {
-        "required": data.required_skills,
-        "match_score": score,
-        "max_score": 200,
-        "verdict": "Best Fit!" if score >= 150 else "Good Fit"
+        "username": request.username,
+        "required_skills": request.required_skills,
+        "matched_skills": matched,
+        "missing_skills": missing,
+        "match_score": match_score,
+        "verdict": verdict,
+        "is_real_leetcode": True,
     }
 
-# ---- JWT Login ----
 @app.post("/login")
-def login(data: LoginRequest):
-    if data.username == "cosmia" and data.password == "nexa123":
+def login(request: LoginRequest):
+    if request.username == "admin" and request.password == "admin123":
         token = jwt.encode(
-            {"user": data.username, "exp": datetime.datetime.utcnow() + datetime.timedelta(hours=1)},
-            SECRET,
-            algorithm="HS256"
+            {
+                "username": request.username,
+                "exp": datetime.datetime.utcnow()
+                + datetime.timedelta(hours=1),
+            },
+            SECRET_KEY,
+            algorithm="HS256",
         )
-        return {"message": "Login Success", "token": token}
-    return {"message": "Login Failed - Wrong username/password"}
+        return {"token": token}
+    return {"message": "Invalid username or password"}
 
 @app.get("/protected")
-def protected(token: str):
+def protected(authorization: str = Header(None)):
     try:
-        decoded = jwt.decode(token, SECRET, algorithms=["HS256"])
-        return {"message": "Token is valid", "user": decoded["user"]}
-    except:
+        token = authorization.replace("Bearer ", "")
+        jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
+        return {"message": "Token is valid"}
+    except Exception:
         return {"message": "Token is invalid or expired"}
