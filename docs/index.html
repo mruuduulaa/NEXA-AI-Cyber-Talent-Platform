@@ -45,7 +45,7 @@ td, th { border: 1px solid #333; padding: 8px; text-align: left; }
 async function runScan() {
   let url = document.getElementById("urlInput").value;
   if (!url) { alert("Please enter URL"); return; }
-  let res = await fetch("http://127.0.0.1:8000/scan", {
+  let res = await fetch("https://nexa-backend-y43g.onrender.com/scan", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ url: url })
@@ -63,7 +63,7 @@ async function runScan() {
 async function showSkills() {
   let myId = document.getElementById("leetInput").value;
   if (!myId) { alert("Please enter ID"); return; }
-  let res = await fetch(`http://127.0.0.1:8000/skills/${myId}`);
+  let res = await fetch(`https://nexa-backend-y43g.onrender.com/skills/${myId}`);
   let data = await res.json();
   let total = data.top_skills.reduce((sum, s) => sum + s.score, 0);
   document.getElementById("skillResult").innerHTML =
@@ -74,7 +74,7 @@ async function showSkills() {
 }
 
 async function matchStartup() {
-  let res = await fetch("http://127.0.0.1:8000/match", {
+  let res = await fetch("https://nexa-backend-y43g.onrender.com/match", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ required_skills: ["python", "sql"] })
