@@ -1,7 +1,7 @@
 from fastapi import FastAPI, Header
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from scanner import scan_website
+from scanner import scan_url
 import requests
 import heapq
 import sqlite3
@@ -107,7 +107,7 @@ def home():
 
 @app.post("/scan")
 def scan(request: ScanRequest):
-    result = scan_website(request.url)
+    result = scan_url(request.url)
     found = sum(1 for item in result if item["status"] == "FOUND")
     risk_score = found * 50
     conn.execute(
