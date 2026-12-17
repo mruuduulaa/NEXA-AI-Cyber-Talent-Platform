@@ -17,9 +17,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-SECRET_KEY = "【entity-nexa¦canonical_name=NEXA】-secret-key"
+SECRET_KEY = "nexa-secret-key"
 
-conn = sqlite3.connect("【entity-nexa¦canonical_name=NEXA】.db", check_same_thread=False)
+conn = sqlite3.connect("nexa.db", check_same_thread=False)
 conn.execute(
     "CREATE TABLE IF NOT EXISTS scans "
     "(id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT, risk_score INTEGER)"
@@ -103,7 +103,7 @@ def real_skills(username):
 
 @app.get("/")
 def home():
-    return {"message": "【entity-NEXA¦canonical_name=NEXA】 is running"}
+    return {"message": "NEXA is running"}
 
 @app.post("/scan")
 def scan(request: ScanRequest):
